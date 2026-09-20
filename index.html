@@ -1002,6 +1002,7 @@
       parLevelRecommend: 'แนะนำสั่งสัปดาห์นี้', parLevelOrderQty: 'จำนวนที่จะสั่ง', parLevelOrderUnit: 'หน่วย',
       parLevelAction: 'การดำเนินการ',
       btnSendTelegramNow: 'ส่งสรุปเข้า Telegram ตอนนี้', btnSending: 'กำลังส่ง...',
+      btnDismissOrder: 'ลบออกจากรายการ',
       noParLevelData: 'ไม่พบรายการ',
       errParLevelQtyInvalid: 'กรุณากรอกจำนวนที่จะสั่งเป็นตัวเลข (0 ขึ้นไป)',
       errParLevelUnitEmpty: 'กรุณาระบุหน่วยที่จะสั่ง',
@@ -1121,6 +1122,7 @@
       parLevelRecommend: 'Recommended This Week', parLevelOrderQty: 'Qty To Order', parLevelOrderUnit: 'Unit',
       parLevelAction: 'Action',
       btnSendTelegramNow: 'Send Telegram Summary Now', btnSending: 'Sending...',
+      btnDismissOrder: 'Remove',
       noParLevelData: 'No items found',
       errParLevelQtyInvalid: 'Please enter a valid quantity to order (0 or more)',
       errParLevelUnitEmpty: 'Please specify a unit to order',
@@ -1238,7 +1240,8 @@
     txContext: null,
     freshContext: null,
     hasParLevelTracker: false,
-    parLevelItems: []
+    parLevelItems: [],
+    parLevelDismissed: {}
   };
 
   function t(key) { return (I18N[state.lang] && I18N[state.lang][key]) || key; }
@@ -2810,8 +2813,14 @@
   // อ่านรายการจากชีต "Par Level - Dry Goods" (คำนวณสูตรอัตโนมัติฝั่ง Apps Script แล้ว) — แถวที่ "แนะนำสั่งสัปดาห์นี้" > 0
   // จะถูกไฮไลต์สีแดง (row-needs-order) เพื่อบังคับสายตาให้เห็นชัดว่าต้องกรอกจำนวน/หน่วยที่จะสั่งจริงช่องไหนบ้าง
   // (สอดคล้องกับการไฮไลต์สีแดงในชีตจริงที่ตั้งไว้ผ่าน applyParLevelFormatting() ฝั่ง Apps Script)
+  //
+  // "ลบออกจากรายการ" (state.parLevelDismissed): ผู้ใช้กดลบรายการนี้ออกจาก "การแสดงผลตอนนี้" ชั่วคราว
+  // ไม่แตะข้อมูลใน Google Sheet เลย เป็นสถานะที่เก็บไว้แค่ในหน่วยความจำของเบราว์เซอร์ (ไม่บันทึกลง localStorage)
+  // ดังนั้นทุกครั้งที่เข้าแท็บนี้ใหม่หรือกดปุ่ม "รีเฟรช" (loadParLevel) รายการที่เคยลบไว้จะถูกล้างและกลับมาแสดงใหม่โดยอัตโนมัติ
+  // ถ้ายังเข้าเกณฑ์ "ต้องสั่ง" อยู่จริง — ใช้เวลาที่ต้องกด "ไม่อยากเห็นแถวนี้ตอนนี้" โดยไม่กระทบข้อมูลจริงเลย
   function loadParLevel() {
     document.getElementById('parLevelErr').textContent = '';
+    state.parLevelDismissed = {}; // เปิดหน้านี้/กดรีเฟรชทุกครั้ง ล้างรายการที่เคยกด "ลบออกจากรายการ" ไว้ — ให้กลับมาโชว์ใหม่ถ้ายังต้องสั่งอยู่จริง
     var tbody = document.getElementById('parLevelTableBody');
     tbody.innerHTML = '<tr><td colspan="8" class="loading-row"><span class="spinner"></span>' + t('loading') + '</td></tr>';
     apiCall('getParLevelList')
@@ -2829,6 +2838,7 @@
     var q = document.getElementById('parLevelSearch').value.trim().toLowerCase();
     var onlyNeeded = document.getElementById('parLevelOnlyNeeded').checked;
     var items = state.parLevelItems.filter(function (it) {
+      if (state.parLevelDismissed[it.code]) return false; // เพิ่งกด "ลบออกจากรายการ" ไว้ในเซสชันนี้
       if (onlyNeeded && !it.needsOrder) return false;
       if (!q) return true;
       return (it.name || '').toLowerCase().indexOf(q) !== -1 || (it.code || '').toLowerCase().indexOf(q) !== -1;
@@ -2849,7 +2859,10 @@
         '<td class="nowrap-cell">' + it.recommend + '</td>' +
         '<td class="nowrap-cell"><input type="number" min="0" step="0.01" class="parlevel-qty-input" data-code="' + escapeAttr(it.code) + '" value="' + qtyVal + '"></td>' +
         '<td class="nowrap-cell"><input type="text" list="parLevelUnitOptions" class="parlevel-unit-input" data-code="' + escapeAttr(it.code) + '" value="' + escapeAttr(unitVal) + '"></td>' +
-        '<td class="nowrap-cell"><button class="btn btn-secondary" style="padding:6px 10px;font-size:12px;" onclick="saveParLevelOrder(\'' + escapeAttr(it.code) + '\')">' + t('btnSave') + '</button></td>' +
+        '<td class="nowrap-cell">' +
+          '<button class="btn btn-secondary" style="padding:6px 10px;font-size:12px;" onclick="saveParLevelOrder(\'' + escapeAttr(it.code) + '\')">' + t('btnSave') + '</button>' +
+          '<button class="btn btn-secondary" style="padding:6px 10px;font-size:12px;margin-left:6px;color:var(--critical);" onclick="dismissParLevelItem(\'' + escapeAttr(it.code) + '\')">' + t('btnDismissOrder') + '</button>' +
+        '</td>' +
       '</tr>';
     }).join('');
     updateTableScrollHints();
@@ -2879,7 +2892,16 @@
       });
   }
 
+  // ลบรายการนี้ออกจากที่แสดงอยู่ "ตอนนี้" เท่านั้น (ไม่แตะข้อมูลใน Google Sheet เลย — ไม่มีการเรียก apiCall ใดๆ ในนี้)
+  // พอสลับแท็บไปมาแล้วกลับมาใหม่ หรือกดปุ่ม "รีเฟรช" รายการนี้จะโผล่กลับมาให้เห็นเหมือนเดิม ถ้ายังเข้าเกณฑ์ "ต้องสั่ง" อยู่จริง
+  function dismissParLevelItem(code) {
+    state.parLevelDismissed[code] = true;
+    renderParLevel();
+  }
+
   // ปุ่ม "ส่งสรุปเข้า Telegram ตอนนี้" — เรียกฟังก์ชันเดียวกับที่ Trigger อัตโนมัติรายสัปดาห์เรียก ไว้ทดสอบ/ส่งนอกรอบได้
+  // หมายเหตุ: การ "ลบออกจากรายการ" ในหน้าเว็บ (dismissParLevelItem) ไม่มีผลกับสรุปที่ส่งเข้า Telegram/PDF เลย
+  // เพราะสรุปนั้นสร้างจากข้อมูลจริงใน Google Sheet ฝั่ง Apps Script โดยตรง ไม่เกี่ยวกับสถานะการแสดงผลชั่วคราวในเบราว์เซอร์
   function sendParLevelTelegramNow() {
     var btn = document.getElementById('parLevelSendNowBtn');
     var errBox = document.getElementById('parLevelErr');
