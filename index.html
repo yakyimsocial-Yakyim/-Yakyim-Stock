@@ -2892,23 +2892,11 @@
       });
   }
 
-  // ลบรายการนี้ออกจาก "ต้องสั่ง" จริงๆ — บันทึกลง Google Sheet (คอลัมน์ L ของชีต Par Level) ผ่าน action dismissParLevelItem
-  // รายการนี้จะไม่ขึ้นทั้งในหน้าเว็บและในสรุป Telegram/PDF อีก จนกว่าสต๊อกจริงของสินค้านี้จะเปลี่ยนแปลง (รับเข้า/นับสต๊อกใหม่)
-  // ถึงตอนนั้นจะกลับมาแจ้งเตือนอัตโนมัติเองถ้ายังต่ำกว่าเกณฑ์ขั้นต่ำอยู่ — ไม่ต้องกด "Remove" ซ้ำทุกสัปดาห์
+  // ลบรายการนี้ออกจากที่แสดงอยู่ "ตอนนี้" เท่านั้น (ไม่แตะข้อมูลใน Google Sheet เลย — ไม่มีการเรียก apiCall ใดๆ ในนี้)
+  // พอสลับแท็บไปมาแล้วกลับมาใหม่ หรือกดปุ่ม "รีเฟรช" รายการนี้จะโผล่กลับมาให้เห็นเหมือนเดิม ถ้ายังเข้าเกณฑ์ "ต้องสั่ง" อยู่จริง
   function dismissParLevelItem(code) {
-    if (!state.user) { openNameModal(); return; }
     state.parLevelDismissed[code] = true;
     renderParLevel();
-    apiCall('dismissParLevelItem', { code: code, user: state.user })
-      .then(function () {
-        var idx = state.parLevelItems.findIndex(function (it) { return it.code === code; });
-        if (idx >= 0) state.parLevelItems[idx].needsOrder = false;
-      })
-      .catch(function (err) {
-        delete state.parLevelDismissed[code];
-        renderParLevel();
-        showToast(err.message || err, true);
-      });
   }
 
   // ปุ่ม "ส่งสรุปเข้า Telegram ตอนนี้" — เรียกฟังก์ชันเดียวกับที่ Trigger อัตโนมัติรายสัปดาห์เรียก ไว้ทดสอบ/ส่งนอกรอบได้
