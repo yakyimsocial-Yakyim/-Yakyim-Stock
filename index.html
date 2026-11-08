@@ -696,7 +696,7 @@
 
 <button class="fab" onclick="openItemForm()" id="fabAddBtn" title="เพิ่มสินค้าใหม่">＋</button>
 
-<!-- ===== Modal: ตั้งชื่อผู้ใช้ ===== -->
+<!-- ===== Modal: ยืนยันรหัสสาขา ===== -->
 <div class="overlay" id="branchPinOverlay">
   <div class="modal">
     <h2 data-i18n="branchPinTitle">ยืนยันรหัสสาขา</h2>
@@ -735,6 +735,7 @@
   </div>
 </div>
 
+<!-- ===== Modal: ตั้งชื่อผู้ใช้ ===== -->
 <div class="overlay" id="nameOverlay">
   <div class="modal">
     <h2 data-i18n="nameModalTitle">คุณคือใคร?</h2>
@@ -805,7 +806,6 @@
   </div>
 </div>
 
-<!-- ===== Modal: ยืนยันการทำรายการ (ใช้ซ้ำได้ทั่วไป เช่น ยืนยันลบ) ===== -->
 <!-- ===== Modal: ทำรายการสต๊อก (รับเข้า/จ่ายออก/นับสต๊อก) ===== -->
 <div class="overlay" id="txOverlay">
   <div class="modal">
@@ -928,9 +928,10 @@
   //   2. เปิด Apps Script ของสำเนานั้น → Deploy → New deployment → Web app → คัดลอก URL ที่ได้ (ลงท้ายด้วย /exec)
   //   3. เพิ่มรายการใหม่ในอ็อบเจกต์ BRANCHES ด้านล่างนี้ เช่น branch2: { name: 'สาขา 2', apiUrl: 'URL_ใหม่' }
   //   4. อัปโหลดไฟล์นี้ทับของเดิมบน GitHub อีกครั้ง — จะมีเมนูเลือกสาขาโผล่ขึ้นที่หัวเว็บอัตโนมัติ (ถ้ามีมากกว่า 1 สาขา)
-  // สาขา "yykj" และ "lite" ยังไม่มี Web app URL จริง (ยังไม่ได้สร้าง Google Sheet + Apps Script ของสาขานั้น)
-  // ทำตาม 4 ขั้นตอนด้านบนให้ครบสำหรับแต่ละสาขาก่อน แล้วนำ URL ที่ได้มาแทนที่ข้อความ PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE
-  // ตรงนี้ — ถ้ายังไม่แทนที่ พอเลือกสาขานั้นในเว็บจะขึ้น "ยังไม่ได้ตั้งค่า API" ให้เห็นเฉยๆ ไม่กระทบสาขาอื่น
+  // สาขา "center" (Yakyim Center) ตั้งค่า Web app URL เรียบร้อยแล้ว — เปิดตรงได้ที่ ".../index.html?branch=center"
+  // (ต้องรัน setup() และ setBranchPin() ใน Apps Script ของสาขานี้ และ Deploy เป็นเวอร์ชันล่าสุดก่อนใช้งานจริง)
+  // ถ้าสาขาอื่นยังไม่มี URL จริง ให้ใส่ข้อความ PASTE_YOUR_APPS_SCRIPT_WEB_APP_URL_HERE ไว้ชั่วคราว จะขึ้นแถบ "ยังไม่ได้ตั้งค่า API" โดยไม่กระทบสาขาอื่น
+  // หมายเหตุ: รหัสสาขา (BRANCH_PIN) ไม่ได้เก็บไว้ในหน้าเว็บนี้ — เก็บที่ Apps Script (Script Properties) เท่านั้น
   var BRANCHES = {
     main: {
       name: 'Yakyim Thai Kitchen',
@@ -943,9 +944,13 @@
     lite: {
       name: 'Yakyim Lite Thai Kitchen',
       apiUrl: 'https://script.google.com/macros/s/AKfycbw7IcTUHg-UvjJqOdzJgNJEGnG17vLIK_b1frjDWkgNjqtz-xefU6Yc01ohAwdKGyei3g/exec'
+    },
+    center: {
+      name: 'Yakyim Center',
+      apiUrl: 'https://script.google.com/macros/s/AKfycbw4L_6_OiHUVdtoeIY73lBATa190qbrbeWIo5EAgbnTcin98G-v3R_fqb6-a9TpIw7W/exec'
     }
   };
-  // รองรับลิงก์ตรงเข้าสาขาที่ต้องการ เช่น ".../index.html?branch=lite" — สะดวกเวลาส่งลิงก์ให้คนที่ไม่เคยเปิดมาก่อน
+  // รองรับลิงก์ตรงเข้าสาขาที่ต้องการ เช่น ".../index.html?branch=center" — สะดวกเวลาส่งลิงก์ให้คนที่ไม่เคยเปิดมาก่อน
   // จะได้ไม่ต้องมาคอยเลือกสาขาเองจากเมนู (ปกติถ้าเปิดลิงก์เฉยๆ ไม่มี ?branch= จะเข้าสาขาแรก/สาขาที่เปิดค้างไว้ล่าสุดบนเครื่องนั้น)
   var urlBranchParam = new URLSearchParams(location.search).get('branch');
   var currentBranchKey = (urlBranchParam && BRANCHES[urlBranchParam]) ? urlBranchParam : (localStorage.getItem('stockapp_branch') || 'main');
@@ -1339,7 +1344,7 @@
     applyLang();
   }
 
-  // ---------------- Branch switcher (เตรียมไว้สำหรับเปิดสาขาเพิ่มในอนาคต) ----------------
+  // ---------------- Branch switcher ----------------
   // ถ้ามีสาขาเดียว (BRANCHES มีแค่ 1 รายการ) จะไม่แสดงตัวเลือกนี้เลย เพื่อไม่ให้หน้าเว็บรกโดยไม่จำเป็น
   function initBranchSelector() {
     var sel = document.getElementById('branchSelect');
@@ -1385,7 +1390,7 @@
     }
   }
 
-  // ---------------- Branch PIN gate (เตรียมไว้เผื่อสาขาไหนอยากล็อกด้วยรหัส) ----------------
+  // ---------------- Branch PIN gate ----------------
   // รหัสจริงถูกเก็บไว้ที่ Apps Script (Script Properties) ไม่ปรากฏอยู่ในโค้ดหน้าเว็บนี้เลย
   // ถ้าสาขานั้นไม่ได้ตั้งรหัสไว้ ระบบจะข้ามขั้นตอนนี้ไปอัตโนมัติ ผู้ใช้จะไม่เห็นอะไรต่างจากเดิม
   function branchUnlockKey_() {
@@ -2810,7 +2815,7 @@
   }
 
   // ---------------- Par Level / รายการสั่งของ (ของแห้ง) ----------------
-  // อ่านรายการจากชีต "Par Level - Dry Goods" (คำนวณสูตรอัตโนมัติฝั่ง Apps Script แล้ว) — แถวที่ "แนะนำสั่งสัปดาห์นี้" > 0
+  // อ่านรายการจากชีต "Par Level - Dry Goods" (คำนวณสูตรอัตโนมัติฝั่ง Apps Script แล้ว) — แถวที่ needsOrder = true
   // จะถูกไฮไลต์สีแดง (row-needs-order) เพื่อบังคับสายตาให้เห็นชัดว่าต้องกรอกจำนวน/หน่วยที่จะสั่งจริงช่องไหนบ้าง
   // (สอดคล้องกับการไฮไลต์สีแดงในชีตจริงที่ตั้งไว้ผ่าน applyParLevelFormatting() ฝั่ง Apps Script)
   //
